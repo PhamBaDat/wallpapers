@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hình nền ngẫu nhiên · kèm chú thích hơi nhảm</title>
+<style>
+:root{--ease:cubic-bezier(.45,.05,.2,1);--dur:1.3s}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#050507;color:#fff;font-family:"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+#deck{position:fixed;inset:0;overflow:hidden}
+#strip{position:absolute;left:0;top:0;width:100%;will-change:transform}
+.panel{position:relative;height:100vh;width:100%;overflow:hidden;background:#000}
+.panel.intro{background:radial-gradient(circle at 50% 40%,#1b1630,#050507 70%);display:grid;place-items:center;text-align:center;padding:40px}
+.intro h1{font-size:clamp(40px,9vw,130px);line-height:.95;letter-spacing:-.04em;font-weight:800;background:linear-gradient(120deg,#fff,#ff9ccc 45%,#9cbcff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro p{margin-top:24px;opacity:.65;font-size:clamp(14px,1.6vw,20px)}
+.intro .hint{margin-top:50px;font-size:28px;animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(12px)}}
+.bg,.fg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bg{filter:blur(40px) brightness(.55);transform:scale(1.2)}
+.fg{transform:scale(1.15);transition:transform 8s ease-out}
+.fg.contain{object-fit:contain}
+.panel.on .fg{transform:scale(1)}
+.veil{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,.05) 55%,rgba(0,0,0,.3))}
+.num{position:absolute;left:5vw;top:7vh;font-size:clamp(80px,18vw,260px);font-weight:900;line-height:1;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.35);opacity:0;transform:translateX(-30px);transition:opacity .8s .8s,transform .8s .8s var(--ease)}
+.panel.on .num{opacity:1;transform:none}
+/* caption appears as ONE frame once the wallpaper has (almost) settled */
+.cap{position:absolute;left:max(5vw,20px);right:max(5vw,20px);bottom:max(9vh,56px);max-width:1100px;font-size:clamp(20px,min(4.4vw,7.2vh),64px);font-weight:700;line-height:1.15;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 4px 30px rgba(0,0,0,.6);opacity:0;transform:translateY(40px);filter:blur(10px);transition:opacity .6s,transform .7s var(--ease),filter .6s}
+.panel.on.cap-in .cap{opacity:1;transform:none;filter:none;transition-delay:.9s}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,#ff7ab8,#7aa8ff);transform-origin:0 50%;transition:transform var(--dur) var(--ease);z-index:50}
+.hud{position:fixed;inset:auto 24px 20px;display:flex;justify-content:space-between;align-items:center;z-index:40;font-size:13px;letter-spacing:.12em;text-transform:uppercase;mix-blend-mode:difference;pointer-events:none}
+.hud button{pointer-events:auto;background:none;border:1px solid #fff;color:#fff;padding:8px 16px;border-radius:99px;font:inherit;cursor:pointer;transition:.3s}
+.hud button:hover{background:#fff;color:#000}
+.credit{position:absolute;left:max(5vw,20px);bottom:calc(max(9vh,56px) - 26px);max-width:70vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:#fff;opacity:.55;text-decoration:none}
+.ver{position:fixed;top:10px;right:14px;z-index:60;font-size:11px;opacity:.5;letter-spacing:.1em}
+.nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:60;display:flex;flex-direction:column;gap:10px}
+.nav button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.35);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(6px)}
+.nav button:hover{background:#fff;color:#000}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="ver">v8</div>
+<div class="nav"><button id="up" aria-label="Lên">↑</button><button id="down" aria-label="Xuống">↓</button></div>
+<div class="hud"><span id="count"></span><button id="shuffle">Xáo lại ↻</button></div>
+<div id="deck"></div>
+<script src="data.js"></script>
+<script>
+const PORTRAIT=["09","14"];
+const deck=document.getElementById('deck'),bar=document.getElementById('bar'),count=document.getElementById('count');
+let pos=0,from=0,target=0,t0=0,anim=0;
+const MOVE=1300;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function render(){if(strip)strip.style.transform=`translate3d(0,${-pos*innerHeight}px,0)`}
+function startMove(i){from=pos;target=i;t0=performance.now();if(!anim)anim=requestAnimationFrame(step)}
+function step(now){
+  const t=Math.min(1,(now-t0)/MOVE);
+  pos=from+(target-from)*ease(t);render();
+  anim=t<1?requestAnimationFrame(step):0;
+}
+addEventListener('resize',render);
+let strip,panels=[],cur=0,busy=false,capTimer;
+const DUR=1500;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function build(){
+  deck.innerHTML='';
+  const items=shuffle(DATA);
+  let h='<section class="panel intro"><div><h1>Hình nền<br>ngẫu nhiên</h1><p>Mỗi lần mở là một thứ tự khác. Lăn chuột một cái là sang ảnh mới.</p><div class="hint">↓</div></div></section>';
+  items.forEach(([id,t,title,wid],i)=>{
+    const s='img/'+id+'.jpg',p=PORTRAIT.includes(id);
+    h+=`<section class="panel"><img class="bg" src="${s}" alt=""><img class="fg${p?' contain':''}" src="${s}" alt="Hình nền ${i+1}"><div class="veil"></div><div class="num">${String(i+1).padStart(2,'0')}</div><p class="cap">${t}</p>${wid?`<a class="credit" href="https://steamcommunity.com/sharedfiles/filedetails/?id=${wid}" target="_blank" rel="noopener">Nguồn: ${esc(title)} · Steam Workshop</a>`:''}</section>`;
+  });
+  h+='<section class="panel intro"><div><h1>Hết rồi.<br>Làm việc đi.</h1><p>Hoặc bấm "Xáo lại", mình không phán xét.</p></div></section>';
+  deck.innerHTML='<div id="strip">'+h+'</div>';strip=document.getElementById('strip');
+  panels=[...strip.children];
+  // square or tall images are shown whole over the blurred copy instead of being cropped
+  strip.querySelectorAll('.fg').forEach(im=>im.addEventListener('load',()=>{if(im.naturalWidth/im.naturalHeight<1.3)im.classList.add('contain')}));
+  cur=0;
+  pos=0;from=0;target=0;render();show(0);
+}
+function show(i){
+  clearTimeout(capTimer);
+  panels.forEach((p,k)=>{
+    p.classList.toggle('on',k===i);
+    p.classList.remove('cap-in');
+  });
+  panels[i].classList.add('cap-in'); // CSS delay holds the caption until the slide has nearly landed
+  cur=i;startMove(i);
+  const last=panels.length-1;
+  bar.style.transform=`scaleX(${i/last})`;
+  count.textContent=(i>0&&i<last)?String(i).padStart(2,'0')+' / '+String(last-1).padStart(2,'0'):'';
+}
+function go(d){
+  const n=cur+d;
+  if(n<0||n>=panels.length)return false;
+  show(n);return true;   // never blocked: transition just retargets the new image
+}
+// Mouse notches step immediately (min 160ms apart so one notch = one image, fast spinning keeps going).
+// Small trackpad deltas accumulate and are rate-limited so inertia does not skip many images.
+let acc=0,lastStep=0,lastWheel=0;
+function onWheel(e){
+  e.preventDefault();
+  const now=performance.now(),gap=now-lastWheel;lastWheel=now;
+  const dy=e.deltaMode===1?e.deltaY*32:e.deltaY;
+  if(gap>200)acc=0;
+  if(Math.abs(dy)>=50){ // mouse wheel notch
+    if(now-lastStep>=160){lastStep=now;acc=0;go(dy>0?1:-1)}
+    return;
+  }
+  acc+=dy;
+  if(Math.abs(acc)>=60&&now-lastStep>=450){lastStep=now;const d=acc>0?1:-1;acc=0;go(d)}
+}
+let lastEv=null;
+const wheelOnce=e=>{if(e===lastEv)return;lastEv=e;onWheel(e)};
+window.addEventListener('wheel',wheelOnce,{passive:false,capture:true});
+document.addEventListener('wheel',wheelOnce,{passive:false,capture:true});
+document.getElementById('up').onclick=()=>go(-1);
+document.getElementById('down').onclick=()=>go(1);
+addEventListener('keydown',e=>{
+  if(['ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();go(1)}
+  if(['ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(-1)}
+});
+let ty=null;
+addEventListener('touchstart',e=>ty=e.touches[0].clientY,{passive:true});
+addEventListener('touchend',e=>{if(ty==null)return;const d=ty-e.changedTouches[0].clientY;if(Math.abs(d)>40)go(d>0?1:-1);ty=null});
+document.getElementById('shuffle').onclick=build;
+build();
+</script>
+</body>
+</html>
